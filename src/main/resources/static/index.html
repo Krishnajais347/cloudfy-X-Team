@@ -1,0 +1,277 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Cloudfy - Login & Playlist</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+  <style>
+    body{
+      font-family: 'Poppins', sans-serif;
+      margin:0;
+      height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:url("https://images.unsplash.com/photo-1503264116251-35a269479413?auto=format&fit=crop&w=1500&q=80") center/cover no-repeat;
+    }
+
+    .overlay{
+      position:absolute;
+      top:0;left:0;right:0;bottom:0;
+      background:rgba(0,0,0,0.45);
+      backdrop-filter:blur(3px);
+    }
+
+    .card{
+      position:relative;
+      width:400px;
+      padding:30px;
+      border-radius:18px;
+      background:#ffffffd9;
+      box-shadow:0 20px 35px rgba(0,0,0,0.25);
+      animation:fadeIn 0.9s ease;
+      z-index:10;
+    }
+
+    @keyframes fadeIn {
+      from {opacity:0; transform:translateY(15px);}
+      to {opacity:1; transform:translateY(0);}
+    }
+
+    h2,h3,h4{
+      margin:0 0 10px;
+      font-weight:600;
+      text-align:center;
+      color:#1f1f1f;
+    }
+
+    .top-img{
+      width:90px;
+      display:block;
+      margin:0 auto 12px auto;
+      opacity:0.9;
+    }
+
+    input{
+      width:100%;
+      padding:12px 16px;
+      margin-top:14px;
+      border:1px solid #dcdcdc;
+      border-radius:10px;
+      font-size:15px;
+      outline:none;
+      transition:0.25s;
+    }
+
+    input:focus{
+      border-color:#4e7fff;
+      box-shadow:0 0 0 3px rgba(78,127,255,0.25);
+    }
+
+    button{
+      width:100%;
+      padding:12px;
+      margin-top:18px;
+      background:#4e7fff;
+      color:white;
+      font-weight:600;
+      border:none;
+      border-radius:10px;
+      font-size:15px;
+      cursor:pointer;
+      transition:0.3s;
+    }
+
+    button:hover{
+      background:#3b6df5;
+      transform:translateY(-2px);
+    }
+
+    .link{
+      text-align:center;
+      color:#4e7fff;
+      cursor:pointer;
+      margin-top:15px;
+      font-size:13px;
+      font-weight:500;
+    }
+
+    #player{
+      width:100%;
+      margin-top:18px;
+      border-radius:10px;
+    }
+
+    .song{
+      padding:14px;
+      border:1px solid #ececec;
+      background:#fafafa;
+      border-radius:12px;
+      margin-top:12px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      font-size:14px;
+    }
+
+    .song button{
+      padding:6px 12px;
+      background:#4e7fff;
+      color:white;
+      border:none;
+      border-radius:6px;
+      font-size:13px;
+      cursor:pointer;
+    }
+
+    .icon-small{
+      width:26px;
+      margin-right:6px;
+      vertical-align:middle;
+      opacity:0.85;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="overlay"></div>
+
+<div class="card" id="root">
+
+  <!-- LOGIN / REGISTER -->
+  <div id="auth">
+    <img class="top-img" src="https://cdn-icons-png.flaticon.com/512/3208/3208750.png" />
+    <h2>Cloudfy</h2>
+
+    <input id="name" placeholder="Full Name (Register only)" />
+    <input id="phone" placeholder="Phone Number" />
+    <input id="password" type="password" placeholder="Password" />
+
+    <button id="registerBtn">Register</button>
+    <button id="loginBtn">Login</button>
+
+    <div class="link" id="toggleAuth">Already have an account? Login</div>
+
+    <p id="authMsg" style="text-align:center; color:red; margin-top:10px"></p>
+  </div>
+
+  <!-- CITY -->
+  <div id="cityBox" style="display:none">
+    <img class="top-img" src="https://cdn-icons-png.flaticon.com/512/481/481403.png" />
+    <h3>Welcome, <span id="userName"></span></h3>
+
+    <input id="cityInput" placeholder="Enter City (e.g., Delhi)" />
+    <button id="getPlaylist">Fetch Weather Playlist</button>
+
+    <div id="cityMsg" style="color:red; text-align:center"></div>
+  </div>
+
+  <!-- PLAYLIST -->
+  <div id="playlistBox" style="display:none">
+    <img class="top-img" src="https://cdn-icons-png.flaticon.com/512/727/727245.png" />
+    <h4 id="weatherTxt"></h4>
+    <div id="songs"></div>
+    <audio id="player" controls></audio>
+  </div>
+
+</div>
+
+<script>
+  let currentUser = null;
+  const authMsg = document.getElementById('authMsg');
+
+  document.getElementById('registerBtn').addEventListener('click', () => {
+    const name = document.getElementById('name').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const pass = document.getElementById('password').value.trim();
+
+    if (!name || !phone || !pass) { authMsg.innerText = "Fill all fields"; return; }
+
+    fetch('/api/auth/register', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name:name, phoneNumber: phone, password: pass})
+    }).then(r=>r.json()).then(j=>{
+      authMsg.style.color = j.success ? "green" : "red";
+      authMsg.innerText = j.success ? "Registered! Now login." : j.message;
+    });
+  });
+
+  document.getElementById('loginBtn').addEventListener('click', () => {
+    const phone = document.getElementById('phone').value.trim();
+    const pass = document.getElementById('password').value.trim();
+
+    if (!phone || !pass) { authMsg.innerText = "Enter phone & password"; return; }
+
+    fetch('/api/auth/login', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({phoneNumber: phone, password: pass})
+    }).then(r=>r.json()).then(j=>{
+      if (j.success) {
+        document.getElementById('auth').style.display='none';
+        document.getElementById('cityBox').style.display='block';
+        document.getElementById('userName').innerText = j.name || phone;
+      } else {
+        authMsg.innerText = j.message;
+      }
+    });
+  });
+
+  document.getElementById('getPlaylist').addEventListener('click', () => {
+    const city = document.getElementById('cityInput').value.trim() || "Delhi";
+
+    fetch('/api/playlist?city=' + encodeURIComponent(city))
+      .then(r=>r.json())
+      .then(data=>{
+        document.getElementById('cityBox').style.display='none';
+        document.getElementById('playlistBox').style.display='block';
+
+        document.getElementById('weatherTxt').innerText = "Weather: " + data.weather;
+
+        const songsDiv = document.getElementById('songs');
+        songsDiv.innerHTML = "";
+        window.playlist = data.songs || [];
+        window.currentIndex = 0;
+
+        if (window.playlist.length === 0) {
+          songsDiv.innerHTML = "<p>No songs found.</p>";
+          return;
+        }
+
+        window.playlist.forEach((s,i)=>{
+          const div = document.createElement("div");
+          div.className = "song";
+          div.innerHTML = `
+            <span>
+              <img class="icon-small" src="https://cdn-icons-png.flaticon.com/512/727/727245.png"/>
+              ${(i+1)}. ${s.split('/').pop()}
+            </span>
+            <button onclick="playIndex(${i})">Play</button>
+          `;
+          songsDiv.appendChild(div);
+        });
+
+        const player = document.getElementById("player");
+        player.src = window.playlist[0];
+        player.play().catch(()=>{});
+
+        player.onended = ()=>{
+          window.currentIndex = (window.currentIndex + 1) % window.playlist.length;
+          player.src = window.playlist[window.currentIndex];
+          player.play().catch(()=>{});
+        };
+      });
+  });
+
+  function playIndex(i){
+    const player = document.getElementById('player');
+    window.currentIndex = i;
+    player.src = window.playlist[i];
+    player.play().catch(()=>{});
+  }
+</script>
+</body>
+</html>
